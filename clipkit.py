@@ -67,6 +67,24 @@ def c_case():
     out(CASES[s](paste()))
 def c_count(): print(count(paste()))
 
+def _nums(s): return [float(x) for x in s.replace(",", "").split()]
+CALC = {  # keyword -> fn(args as text); used by the watcher: copy "PERCENT 15 240"
+    "PERCENT": lambda s: fmt(pct_of(*_nums(s))),
+    "WHATPERCENT": lambda s: fmt(what_pct(*_nums(s))) + "%",
+    "CHANGE": lambda s: f"{pct_change(*_nums(s)):+,.2f}".rstrip("0").rstrip(".") + "%",
+    "DISCOUNT": lambda s: fmt(discount(*_nums(s))),
+    "TIP": lambda s: "total {}, each {}".format(*map(fmt, tip(*_nums(s)))),
+    "CONVERT": lambda s: (lambda v, a, b: fmt(convert(float(v), a, b)) + " " + b)(*s.replace(",", "").split()),
+    "TRIM": trim, "COUNT": count,
+    **{k.upper(): f for k, f in CASES.items()},
+}
+
+def quick(text):
+    """Result for 'KEYWORD args' clipboard text, or None if it isn't one (PROMPT is handled by the watcher)."""
+    parts = text.strip().split(None, 1) + [""]
+    fn = CALC.get(parts[0])
+    return fn(parts[1]) if fn else None
+
 def c_watch():
     """The original behaviour: rewrite every newly copied text in proper English via Copilot."""
     model, prompt = "claude-haiku-5.5", ("Rewrite the following message in clear, proper, natural English. Keep the meaning, "
@@ -84,6 +102,14 @@ def c_watch():
         time.sleep(.5)
         cur = paste()
         if cur == last or not cur.strip():
+            continue
+        try:
+            res = quick(cur)
+        except (ValueError, ZeroDivisionError, TypeError):
+            notify("Couldn't understand that, see README"); last = cur; continue
+        if res is not None:
+            copy(res); last = res
+            notify("Done, ⌘V to paste:\n" + res)
             continue
         m, instr, text = model, prompt, cur
         if cur.lstrip().startswith("PROMPT"):
@@ -112,12 +138,12 @@ COMMANDS = {  # name: (description, function)
 }
 
 def main():
-    name = sys.argv[1] if len(sys.argv) > 1 else None
+    name = sys.argv[1] if len(sys.argv) > 1 else "watch"
     if name not in COMMANDS:
         names = list(COMMANDS)
         for i, n in enumerate(names, 1):
             print(f"{i:2}. {n:12} {COMMANDS[n][0]}")
-        name = (name or input("Pick a number or name: ").strip())
+        name = (None if name == "menu" else name) or input("Pick a number or name: ").strip()
         name = names[int(name) - 1] if name.isdigit() and 0 < int(name) <= len(names) else name
         if name not in COMMANDS:
             sys.exit(f"unknown option: {name}")
