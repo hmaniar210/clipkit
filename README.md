@@ -31,6 +31,19 @@ Results are printed and copied to the clipboard.
 
 Example:
 
+### Rewrite & PROMPT modes (`watch`)
+
+Run `python3 clipkit.py watch`, then copy any text. It is rewritten into clear, proper English and put back on your clipboard (⌘V to paste).
+
+Start the text with `PROMPT` to improve it as an AI prompt instead:
+
+```
+copy:   PROMPT: write code for login page
+paste:  <a clearer, more specific, well-structured prompt>
+```
+
+Other examples:
+
 ```
 $ python3 clipkit.py percent
 What percent? 15
